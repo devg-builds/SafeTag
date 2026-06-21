@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SafeTag — Student Safety System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg0:#07090f;--bg1:#0d1117;--bg2:#141921;--bg3:#1c2333;--bg4:#232d40;
+  --border:#2a3450;--border2:#3a4a6a;
+  --text0:#f0f4ff;--text1:#b8c4d8;--text2:#6b7a99;
+  --accent:#2d7ef7;--accent2:#1a5ec4;
+  --green:#22c55e;--green2:#16a34a;
+  --amber:#f59e0b;--red:#ef4444;--teal:#06b6d4;--purple:#a855f7;
+  --mono:'Space Mono',monospace;--body:'DM Sans',sans-serif;
+  --r:8px;--r2:12px;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg0);color:var(--text0);font-family:var(--body);font-size:14px;line-height:1.5;min-height:100vh;display:flex;flex-direction:column}
+button{font-family:var(--body);cursor:pointer;border:none;background:none}
+
+/* TICKER */
+.ticker{background:rgba(239,68,68,.07);border-bottom:1px solid rgba(239,68,68,.18);padding:7px 20px;display:flex;align-items:center;gap:12px}
+.ticker-lbl{font-family:var(--mono);font-size:10px;color:var(--red);text-transform:uppercase;letter-spacing:.8px;white-space:nowrap}
+.ticker-wrap{flex:1;overflow:hidden}
+@keyframes ticker{0%{transform:translateX(100%)}100%{transform:translateX(-200%)}}
+.ticker-inner{display:inline-block;animation:ticker 35s linear infinite;font-size:11.5px;color:var(--text1);white-space:nowrap}
+
+/* SHELL */
+.app{display:flex;flex:1;min-height:0}
+
+/* SIDEBAR */
+.sidebar{width:220px;background:var(--bg1);border-right:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;flex-shrink:0}
+.logo-wrap{padding:20px 16px 16px;border-bottom:1px solid var(--border)}
+.logo-row{display:flex;align-items:center;gap:10px}
+.logo-icon{width:34px;height:34px;background:var(--accent);border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:17px;flex-shrink:0}
+.logo-name{font-family:var(--mono);font-size:15px;font-weight:700;letter-spacing:-.5px}
+.logo-sub{font-size:10px;color:var(--text2);font-family:var(--mono)}
+.nav{flex:1;padding:10px 0}
+.nav-sec{padding:10px 16px 3px;font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:1.2px;font-family:var(--mono)}
+.nav-item{display:flex;align-items:center;gap:9px;padding:9px 16px;cursor:pointer;border-left:2px solid transparent;color:var(--text1);font-size:13px;transition:all .15s;user-select:none}
+.nav-item:hover{background:var(--bg2);color:var(--text0)}
+.nav-item.active{background:rgba(45,126,247,.1);border-left-color:var(--accent);color:var(--accent)}
+.nav-item.locked{opacity:.4;pointer-events:none}
+.nav-item .ti{font-size:16px}
+.nav-badge{margin-left:auto;background:var(--red);color:#fff;font-size:10px;padding:1px 6px;border-radius:20px;font-family:var(--mono)}
+.sidebar-footer{padding:14px 16px;border-top:1px solid var(--border)}
+.user-chip{display:flex;align-items:center;gap:9px}
+.user-av{width:30px;height:30px;background:var(--accent2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;font-family:var(--mono);flex-shrink:0}
+.user-name{font-size:12.5px;font-weight:500}
+.user-id{font-size:10px;color:var(--text2);font-family:var(--mono)}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{background:var(--bg1);border-bottom:1px solid var(--border);padding:0 20px;height:52px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:90}
+.topbar-title{font-size:15px;font-weight:600;flex:1}
+.t-badge{font-family:var(--mono);font-size:10px;background:rgba(34,197,94,.12);color:var(--green);border:1px solid rgba(34,197,94,.25);padding:3px 9px;border-radius:20px;display:flex;align-items:center;gap:5px}
+.t-btn{display:flex;align-items:center;gap:5px;padding:6px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);color:var(--text1);font-size:12px;transition:all .15s}
+.t-btn:hover{border-color:var(--border2);color:var(--text0)}
+.clock{font-family:var(--mono);font-size:12px;color:var(--text2)}
+.content{flex:1;padding:20px;overflow-y:auto}
+
+/* SCREENS */
+.screen{display:none}
+.screen.active{display:block;animation:fadein .2s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* FIREBASE STATUS BANNER */
+.fb-banner{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--r);margin-bottom:16px;font-size:12.5px;border:1px solid}
+.fb-banner.connecting{background:rgba(245,158,11,.06);border-color:rgba(245,158,11,.2);color:var(--amber)}
+.fb-banner.connected{background:rgba(34,197,94,.06);border-color:rgba(34,197,94,.2);color:var(--green)}
+.fb-banner.error{background:rgba(239,68,68,.06);border-color:rgba(239,68,68,.2);color:var(--red)}
+
+/* STATS */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.stat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:16px}
+.stat-lbl{font-size:10.5px;color:var(--text2);text-transform:uppercase;letter-spacing:.8px;font-family:var(--mono);margin-bottom:8px}
+.stat-val{font-size:30px;font-weight:700;font-family:var(--mono);line-height:1}
+.stat-sub{font-size:11px;color:var(--text2);margin-top:4px}
+.stat.g .stat-val{color:var(--green)}.stat.a .stat-val{color:var(--amber)}.stat.r .stat-val{color:var(--red)}.stat.b .stat-val{color:var(--accent)}
+
+/* PANELS */
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;margin-bottom:14px}
+.panel-hd{display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid var(--border)}
+.panel-title{font-size:13px;font-weight:600;display:flex;align-items:center;gap:7px;color:var(--text0)}
+.panel-title .ti{font-size:16px;color:var(--text2)}
+.panel-bd{padding:14px 16px}
+
+/* MAP */
+#leaflet-map{height:380px;width:100%}
+.map-overlay-badge{position:absolute;top:10px;right:10px;z-index:1000;background:rgba(7,9,15,.85);border:1px solid var(--border);border-radius:var(--r);padding:7px 12px;font-family:var(--mono);font-size:10px;color:var(--green);pointer-events:none}
+
+/* LAYOUT */
+.two-col{display:grid;grid-template-columns:1fr 360px;gap:14px;margin-bottom:14px}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+
+/* ALERTS */
+.alert-list{display:flex;flex-direction:column}
+.alert-row{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1px solid var(--border)}
+.alert-row:last-child{border-bottom:none}
+.a-icon{width:30px;height:30px;border-radius:var(--r);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.a-icon.r{background:rgba(239,68,68,.12);color:var(--red)}
+.a-icon.a{background:rgba(245,158,11,.12);color:var(--amber)}
+.a-icon.g{background:rgba(34,197,94,.12);color:var(--green)}
+.a-icon.b{background:rgba(45,126,247,.12);color:var(--accent)}
+.a-txt p{font-size:13px;font-weight:500;margin-bottom:2px}
+.a-txt span{font-size:11px;color:var(--text2);font-family:var(--mono)}
+.a-resolve{margin-left:auto;padding:4px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);font-size:11px;color:var(--text1);flex-shrink:0}
+.a-resolve:hover{border-color:var(--green);color:var(--green)}
+
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{text-align:left;padding:8px 10px;font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.7px;font-family:var(--mono);border-bottom:1px solid var(--border)}
+.tbl td{padding:10px 10px;font-size:13px;border-bottom:1px solid rgba(42,52,80,.4)}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:rgba(28,35,51,.6)}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:11px;font-family:var(--mono)}
+.pill.on{background:rgba(34,197,94,.1);color:var(--green);border:1px solid rgba(34,197,94,.2)}
+.pill.tr{background:rgba(245,158,11,.1);color:var(--amber);border:1px solid rgba(245,158,11,.2)}
+.pill.ab{background:rgba(239,68,68,.1);color:var(--red);border:1px solid rgba(239,68,68,.2)}
+.pill.dp{background:rgba(107,122,153,.1);color:var(--text2);border:1px solid rgba(107,122,153,.2)}
+.pill-dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+.search-row{display:flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:7px 12px;margin-bottom:12px}
+.search-row input{background:none;border:none;color:var(--text0);font-size:13px;font-family:var(--body);flex:1;outline:none}
+.search-row input::placeholder{color:var(--text2)}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:999;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:28px;width:500px;max-width:95vw;max-height:88vh;overflow-y:auto;animation:fadein .2s ease}
+.modal-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.modal-av{width:48px;height:48px;border-radius:50%;background:rgba(45,126,247,.15);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;font-family:var(--mono);color:var(--accent)}
+.modal-close{width:30px;height:30px;border-radius:50%;background:var(--bg3);color:var(--text2);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
+.modal-kv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.kv-item{background:var(--bg3);border-radius:var(--r);padding:10px 12px}
+.kv-lbl{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;font-family:var(--mono);margin-bottom:4px}
+.kv-val{font-size:13px;font-weight:500}
+.ev-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(42,52,80,.4);font-size:12.5px}
+.ev-row:last-child{border-bottom:none}
+.ev-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.ev-time{font-family:var(--mono);font-size:11px;color:var(--text2);margin-left:auto}
+.contact-btn{width:100%;padding:11px;background:var(--accent);color:#fff;border-radius:var(--r);font-size:14px;font-weight:600;margin-top:16px;border:none;cursor:pointer}
+
+/* LIVE DOT */
+.live-dot{width:7px;height:7px;background:var(--green);border-radius:50%;display:inline-block;position:relative}
+.live-dot::after{content:'';position:absolute;inset:-3px;background:var(--green);border-radius:50%;opacity:.4;animation:ping 1.5s infinite}
+@keyframes ping{0%{transform:scale(1);opacity:.8}100%{transform:scale(2.2);opacity:0}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* BUS */
+.bus-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.bus-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:16px}
+.bus-hd{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.bus-ic{width:36px;height:36px;background:rgba(45,126,247,.1);border:1px solid rgba(45,126,247,.2);border-radius:var(--r);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--accent)}
+.bus-id{font-family:var(--mono);font-size:13px;font-weight:700}
+.bus-rt{font-size:11px;color:var(--text2)}
+.bus-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.bs-item{background:var(--bg3);border-radius:var(--r);padding:8px 10px}
+.bs-val{font-family:var(--mono);font-size:18px;font-weight:700;margin-bottom:2px}
+.bs-lbl{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.4px}
+.prog-wrap{margin-top:12px}
+.prog-labels{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text2);margin-bottom:4px}
+.prog-bar{height:5px;background:var(--bg4);border-radius:3px;overflow:hidden}
+.prog-fill{height:100%;border-radius:3px;transition:width 1.5s ease}
+.boarding-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(42,52,80,.4);font-size:13px}
+.boarding-row:last-child{border-bottom:none}
+.b-av{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-family:var(--mono);flex-shrink:0}
+
+/* CHARTS */
+.chart-box{background:var(--bg3);border-radius:var(--r2);padding:16px;margin-bottom:14px}
+.threat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.threat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:16px}
+.threat-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.threat-name{font-size:13px;font-weight:600}
+.threat-status{font-size:11px;font-family:var(--mono);padding:3px 9px;border-radius:20px}
+.threat-status.blocked{background:rgba(34,197,94,.1);color:var(--green);border:1px solid rgba(34,197,94,.2)}
+.threat-status.mitigated{background:rgba(45,126,247,.1);color:var(--accent);border:1px solid rgba(45,126,247,.2)}
+.threat-desc{font-size:12px;color:var(--text1);line-height:1.6;margin-bottom:10px}
+.threat-bar{height:4px;background:var(--bg4);border-radius:3px;overflow:hidden;margin-top:8px}
+.threat-bar-fill{height:100%;border-radius:3px}
+.sim-log{display:none;margin-top:12px;background:var(--bg3);border-radius:var(--r);padding:10px 12px;font-family:var(--mono);font-size:11px;line-height:1.8;color:var(--text1);white-space:pre-wrap}
+
+/* AUDIT */
+.audit-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(42,52,80,.4);font-size:12.5px}
+.audit-row:last-child{border-bottom:none}
+.audit-tag{font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:20px;white-space:nowrap}
+.audit-tag.auth{background:rgba(45,126,247,.1);color:var(--accent)}
+.audit-tag.rfid{background:rgba(6,182,212,.1);color:var(--teal)}
+.audit-tag.alert{background:rgba(239,68,68,.1);color:var(--red)}
+.audit-tag.access{background:rgba(168,85,247,.1);color:var(--purple)}
+.audit-time{font-family:var(--mono);font-size:10.5px;color:var(--text2);margin-left:auto;white-space:nowrap}
+
+/* LOGIN */
+.login-wrap{display:flex;align-items:center;justify-content:center;padding:40px;min-height:calc(100vh - 100px)}
+.login-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:36px;width:420px;max-width:100%}
+.login-logo{text-align:center;margin-bottom:26px}
+.login-logo h1{font-size:22px;font-weight:700;font-family:var(--mono);margin-top:10px}
+.login-logo p{font-size:12px;color:var(--text2);margin-top:3px}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:20px}
+.role-btn{padding:13px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);cursor:pointer;text-align:center;transition:all .15s}
+.role-btn:hover{border-color:var(--border2)}
+.role-btn.sel{border-color:var(--accent);background:rgba(45,126,247,.08)}
+.role-btn .ti{font-size:22px;color:var(--text2);display:block;margin-bottom:5px}
+.role-btn.sel .ti{color:var(--accent)}
+.role-btn p{font-size:12.5px;font-weight:600}
+.role-btn span{font-size:10px;color:var(--text2)}
+.form-grp{margin-bottom:13px}
+.form-grp label{display:block;font-size:11px;color:var(--text2);margin-bottom:5px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.6px}
+.form-grp input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;color:var(--text0);font-size:13.5px;font-family:var(--body);outline:none;transition:border .15s}
+.form-grp input:focus{border-color:var(--accent)}
+.login-btn{width:100%;padding:12px;background:var(--accent);color:#fff;border-radius:var(--r);font-size:14px;font-weight:600;cursor:pointer;border:none;margin-top:4px;transition:background .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.login-btn:hover{background:var(--accent2)}
+.login-btn:disabled{opacity:.5;cursor:not-allowed}
+.sec-note{display:flex;align-items:center;gap:7px;background:rgba(34,197,94,.06);border:1px solid rgba(34,197,94,.2);border-radius:var(--r);padding:9px 12px;margin-top:12px}
+.sec-note .ti{color:var(--green);font-size:15px}
+.sec-note span{font-size:11px;color:var(--text1)}
+.err-msg{color:var(--red);font-size:12px;text-align:center;margin-top:10px;font-family:var(--mono);min-height:18px}
+
+/* LANDING */
+.landing-hero{text-align:center;padding:60px 20px 40px}
+.landing-hero h1{font-size:48px;font-weight:700;font-family:var(--mono);letter-spacing:-2px;color:var(--text0);margin-bottom:12px}
+.landing-hero h1 span{color:var(--accent)}
+.landing-hero p{font-size:16px;color:var(--text1);max-width:560px;margin:0 auto 28px;line-height:1.7}
+.hero-btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:40px}
+.hero-btn{padding:13px 28px;border-radius:var(--r);font-size:14px;font-weight:600;cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:8px}
+.hero-btn.primary{background:var(--accent);color:#fff;border:none}
+.hero-btn.primary:hover{background:var(--accent2)}
+.hero-btn.outline{background:transparent;color:var(--text1);border:1px solid var(--border)}
+.hero-btn.outline:hover{border-color:var(--border2);color:var(--text0)}
+.stat-banner{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;margin:0 auto 40px;max-width:700px}
+.banner-item{padding:24px;text-align:center;border-right:1px solid var(--border)}
+.banner-item:last-child{border-right:none}
+.banner-val{font-size:34px;font-weight:700;font-family:var(--mono);color:var(--accent);margin-bottom:4px}
+.banner-lbl{font-size:12px;color:var(--text2)}
+.features-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:0 auto 40px;max-width:900px}
+.feat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:22px}
+.feat-ic{font-size:28px;margin-bottom:12px}
+.feat-card h3{font-size:14px;font-weight:600;margin-bottom:7px}
+.feat-card p{font-size:12.5px;color:var(--text1);line-height:1.65}
+.landing-footer{text-align:center;padding:24px;border-top:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono)}
+
+/* PARENT PHONE */
+.phone-wrap{width:270px;background:var(--bg1);border:2px solid var(--border2);border-radius:28px;padding:10px;margin:0 auto}
+.phone-notch{width:70px;height:5px;background:var(--border2);border-radius:3px;margin:0 auto 10px}
+.phone-screen{background:var(--bg2);border-radius:18px;overflow:hidden}
+.phone-status{display:flex;justify-content:space-between;padding:9px 14px 5px;font-size:10px;color:var(--text2);font-family:var(--mono)}
+.phone-nav{padding:9px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.phone-nav p{font-size:13.5px;font-weight:600}
+.phone-nav span{font-size:10.5px;color:var(--green);font-family:var(--mono)}
+.mini-map-box{height:170px;background:var(--bg1);position:relative;overflow:hidden}
+.mini-map-lbl{position:absolute;top:8px;left:8px;background:rgba(7,9,15,.88);border:1px solid var(--border);border-radius:var(--r);padding:4px 10px;font-size:10px;color:var(--green);font-family:var(--mono);z-index:10}
+.notif-area{padding:10px 12px}
+.notif-title{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.8px;font-family:var(--mono);margin-bottom:7px}
+.notif-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:9px 11px;margin-bottom:7px}
+.notif-card p{font-size:12px;font-weight:500;margin-bottom:2px}
+.notif-card span{font-size:10.5px;color:var(--text2);font-family:var(--mono)}
+.phone-btns{display:flex;gap:8px;padding:10px 12px}
+.pb{flex:1;padding:9px;border-radius:var(--r);font-size:12px;font-weight:600;text-align:center;cursor:pointer}
+.pb.primary{background:var(--accent);color:#fff}
+.pb.danger{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.25)}
+
+/* VIEW TOGGLE */
+.view-toggle{display:flex;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.view-toggle button{padding:5px 13px;font-size:12px;color:var(--text2);border-radius:0;transition:all .15s}
+.view-toggle button.active{background:var(--bg1);color:var(--text0)}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r2);padding:12px 18px;font-size:13px;color:var(--text0);z-index:9999;animation:fadein .25s ease;display:flex;align-items:center;gap:10px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.toast.success{border-color:rgba(34,197,94,.3)}
+.toast.error{border-color:rgba(239,68,68,.3)}
+.toast .ti{font-size:18px}
+</style>
+</head>
+<body>
+
+<div class="ticker">
+  <span class="ticker-lbl">⬤ Live</span>
+  <div class="ticker-wrap">
+    <span class="ticker-inner">RFID encrypted channel active &nbsp;·&nbsp; TLS 1.3 secure &nbsp;·&nbsp; 0 unauthorized access attempts &nbsp;·&nbsp; GPS telemetry nominal &nbsp;·&nbsp; AES-128 token rotation: OK &nbsp;·&nbsp; Geofence integrity: ACTIVE &nbsp;·&nbsp; Firebase Realtime Database: CONNECTED &nbsp;·&nbsp; RBAC policies enforced &nbsp;·&nbsp; On-premise sync: ONLINE</span>
+  </div>
+</div>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo-wrap">
+      <div class="logo-row">
+        <div class="logo-icon"><i class="ti ti-shield-check"></i></div>
+        <div>
+          <div class="logo-name">SafeTag</div>
+          <div class="logo-sub">GPCSSI 2026</div>
+        </div>
+      </div>
+    </div>
+    <nav class="nav">
+      <div class="nav-sec">Overview</div>
+      <div class="nav-item active" id="nav-landing" onclick="goTo('landing',this)"><i class="ti ti-home"></i>Home</div>
+      <div class="nav-item" id="nav-login" onclick="goTo('login',this)"><i class="ti ti-login"></i>Admin Login</div>
+      <div class="nav-sec">Core Modules</div>
+      <div class="nav-item locked" id="nav-dashboard" onclick="goTo('dashboard',this)"><i class="ti ti-layout-dashboard"></i>School Dashboard<span class="nav-badge" id="nav-badge">3</span></div>
+      <div class="nav-item locked" id="nav-parent" onclick="goTo('parent',this)"><i class="ti ti-device-mobile"></i>Parent App</div>
+      <div class="nav-item locked" id="nav-bus" onclick="goTo('bus',this)"><i class="ti ti-bus"></i>Bus Transport</div>
+      <div class="nav-sec">Security</div>
+      <div class="nav-item locked" id="nav-analytics" onclick="goTo('analytics',this)"><i class="ti ti-chart-bar"></i>Analytics</div>
+      <div class="nav-item locked" id="nav-threat" onclick="goTo('threat',this)"><i class="ti ti-bug"></i>Threat Simulator</div>
+      <div class="nav-item locked" id="nav-audit" onclick="goTo('audit',this)"><i class="ti ti-clipboard-list"></i>Audit Log</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-av" id="user-av">?</div>
+        <div>
+          <div class="user-name" id="user-name">Not logged in</div>
+          <div class="user-id">26CA199 · GPCSSI</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <span class="topbar-title" id="topbar-title">SafeTag — Home</span>
+      <span class="clock" id="clock"></span>
+      <span class="t-badge" id="fb-status-badge"><i class="ti ti-loader" style="animation:spin 1s linear infinite"></i>&nbsp;Connecting</span>
+      <button class="t-btn"><i class="ti ti-bell"></i><span id="alert-count">3</span></button>
+      <button class="t-btn" id="logout-btn" onclick="doLogout()" style="display:none"><i class="ti ti-logout"></i>Logout</button>
+    </div>
+
+    <div class="content">
+
+      <!-- LANDING -->
+      <div class="screen active" id="screen-landing">
+        <div class="landing-hero">
+          <h1>Safe<span>Tag</span></h1>
+          <p>A GPS-integrated smart iCARD system for school student safety — built with cybersecurity as its foundation, not an afterthought.</p>
+          <div class="hero-btns">
+            <button class="hero-btn primary" onclick="goTo('login',document.getElementById('nav-login'))"><i class="ti ti-login"></i>Launch System</button>
+            <button class="hero-btn outline" onclick="goTo('login',document.getElementById('nav-login'))"><i class="ti ti-info-circle"></i>Learn More</button>
+          </div>
+        </div>
+        <div class="stat-banner">
+          <div class="banner-item"><div class="banner-val">1,024</div><div class="banner-lbl">Students Tracked</div></div>
+          <div class="banner-item"><div class="banner-val">4</div><div class="banner-lbl">Buses Connected</div></div>
+          <div class="banner-item"><div class="banner-val">0</div><div class="banner-lbl">Security Breaches</div></div>
+        </div>
+        <div class="features-grid">
+          <div class="feat-card"><div class="feat-ic ti ti-map-pin" style="color:var(--green)"></div><h3>Real-Time GPS Tracking</h3><p>Continuous location on campus and bus — not just entry/exit gates.</p></div>
+          <div class="feat-card"><div class="feat-ic ti ti-shield-lock" style="color:var(--accent)"></div><h3>AES-128 RFID Encryption</h3><p>Rolling one-time tokens prevent card cloning. Every scan verified.</p></div>
+          <div class="feat-card"><div class="feat-ic ti ti-bus" style="color:var(--amber)"></div><h3>Bus Boarding Confirmation</h3><p>Parents notified the moment their child boards or misses their bus.</p></div>
+          <div class="feat-card"><div class="feat-ic ti ti-sos" style="color:var(--red)"></div><h3>SOS Alerts</h3><p>Tamper-proof distress signal delivered simultaneously to parent and school.</p></div>
+          <div class="feat-card"><div class="feat-ic ti ti-users" style="color:var(--teal)"></div><h3>Role-Based Access</h3><p>Parents see only their child. Teachers see their class. Zero scope creep.</p></div>
+          <div class="feat-card"><div class="feat-ic ti ti-database" style="color:var(--purple)"></div><h3>Firebase Realtime Sync</h3><p>All data syncs live across devices via Firebase — no refresh needed.</p></div>
+        </div>
+        <div class="landing-footer">SafeTag · GPCSSI 2026 · Devansh Gupta (26CA199) · Mentored by Dr. Rakshit Tandon · Gurugram Police</div>
+      </div>
+
+      <!-- LOGIN -->
+      <div class="screen" id="screen-login">
+        <div class="login-wrap">
+          <div class="login-card">
+            <div class="login-logo">
+              <div class="logo-icon" style="width:48px;height:48px;border-radius:10px;font-size:24px;margin:0 auto"><i class="ti ti-shield-check"></i></div>
+              <h1>SafeTag</h1>
+              <p>Firebase Auth · RBAC · TLS 1.3 · AES-128</p>
+            </div>
+            <p style="font-size:11px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px">Select Role</p>
+            <div class="role-grid">
+              <div class="role-btn sel" onclick="selRole(this,'admin')"><i class="ti ti-shield-lock"></i><p>Admin</p><span>Full access</span></div>
+              <div class="role-btn" onclick="selRole(this,'teacher')"><i class="ti ti-school"></i><p>Teacher</p><span>Class view</span></div>
+              <div class="role-btn" onclick="selRole(this,'parent')"><i class="ti ti-heart"></i><p>Parent</p><span>Child only</span></div>
+              <div class="role-btn" onclick="selRole(this,'security')"><i class="ti ti-eye"></i><p>Security</p><span>Campus view</span></div>
+            </div>
+            <div class="form-grp"><label>Email</label><input type="email" id="login-email" placeholder="admin@safetag.edu.in" value="admin@safetag.edu.in"></div>
+            <div class="form-grp"><label>Password</label><input type="password" id="login-pass" placeholder="••••••••" value="safetag2026"></div>
+            <div class="err-msg" id="login-err"></div>
+            <button class="login-btn" id="login-btn" onclick="doLogin()"><i class="ti ti-login"></i>Authenticate via Firebase</button>
+            <div class="sec-note" style="margin-top:12px"><i class="ti ti-info-circle"></i><span>Demo: admin@safetag.edu.in · safetag2026</span></div>
+            <div class="sec-note" style="margin-top:8px"><i class="ti ti-lock"></i><span>Firebase Auth · AES-128 · TLS 1.3 · RBAC enforced</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DASHBOARD -->
+      <div class="screen" id="screen-dashboard">
+        <div class="fb-banner connecting" id="db-banner"><i class="ti ti-loader"></i><span id="db-banner-txt">Connecting to Firebase Realtime Database…</span></div>
+        <div class="stats-row">
+          <div class="stat g"><div class="stat-lbl">On Campus</div><div class="stat-val" id="s-campus">—</div><div class="stat-sub">of 1,024 enrolled</div></div>
+          <div class="stat a"><div class="stat-val" id="s-transit">—</div><div class="stat-lbl">In Transit</div><div class="stat-sub">buses active</div></div>
+          <div class="stat r"><div class="stat-lbl">Active Alerts</div><div class="stat-val" id="s-alerts">—</div><div class="stat-sub" id="s-alerts-sub">loading…</div></div>
+          <div class="stat b"><div class="stat-lbl">RFID Events</div><div class="stat-val" id="s-rfid">—</div><div class="stat-sub">today · 0 anomalies</div></div>
+        </div>
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-hd">
+              <div class="panel-title"><i class="ti ti-map"></i>Campus Live Map</div>
+              <div class="view-toggle"><button class="active">All</button><button>Alerts</button><button>Bus</button></div>
+            </div>
+            <div style="position:relative"><div id="leaflet-map"></div><div class="map-overlay-badge"><span class="live-dot"></span>&nbsp;LIVE · Firebase sync</div></div>
+          </div>
+          <div class="panel">
+            <div class="panel-hd">
+              <div class="panel-title"><i class="ti ti-bell-ringing"></i>Live Alerts <span style="font-size:10px;color:var(--green);font-family:var(--mono);margin-left:6px">● Firebase</span></div>
+              <span style="font-size:11px;color:var(--text2);font-family:var(--mono)" id="alert-count-lbl">loading…</span>
+            </div>
+            <div class="panel-bd"><div class="alert-list" id="alert-list"><div style="color:var(--text2);font-size:12px;padding:20px 0;text-align:center"><i class="ti ti-loader"></i> Loading from Firebase…</div></div></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd">
+            <div class="panel-title"><i class="ti ti-users"></i>Student Registry <span style="font-size:10px;color:var(--green);font-family:var(--mono);margin-left:6px">● Live</span></div>
+            <div style="display:flex;gap:8px">
+              <button class="t-btn" style="font-size:11px" onclick="liveSimStep()"><i class="ti ti-refresh"></i>Simulate Update</button>
+            </div>
+          </div>
+          <div class="panel-bd">
+            <div class="search-row"><i class="ti ti-search"></i><input type="text" placeholder="Search student, class, card ID…" oninput="filterStudents(this.value)"></div>
+            <table class="tbl"><thead><tr><th>Student</th><th>Class</th><th>Card ID</th><th>Status</th><th>Last Seen</th><th>Location</th></tr></thead><tbody id="student-tbody"><tr><td colspan="6" style="text-align:center;color:var(--text2);padding:20px"><i class="ti ti-loader"></i> Loading from Firebase…</td></tr></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- PARENT -->
+      <div class="screen" id="screen-parent">
+        <div class="three-col">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:14px">
+            <p style="font-size:10.5px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;letter-spacing:.8px">Parent Mobile App</p>
+            <div class="phone-wrap">
+              <div class="phone-notch"></div>
+              <div class="phone-screen">
+                <div class="phone-status"><span id="phone-time">09:14</span><span><i class="ti ti-wifi" style="font-size:11px"></i></span></div>
+                <div class="phone-nav"><div><p>Aisha Sharma</p><span><span class="live-dot" style="width:5px;height:5px"></span> On Campus · 10-A</span></div><i class="ti ti-bell" style="color:var(--text2)"></i></div>
+                <div class="mini-map-box">
+                  <div class="mini-map-lbl">● LIVE · Block A</div>
+                  <svg width="100%" height="100%" viewBox="0 0 270 170" style="position:absolute;top:0;left:0"><rect width="270" height="170" fill="#0d1117"/><rect x="15" y="15" width="240" height="140" rx="3" fill="none" stroke="#2a3450" stroke-width="1" stroke-dasharray="4,3"/><rect x="30" y="30" width="80" height="55" rx="2" fill="#1c2333" stroke="#2a3450"/><text x="70" y="61" fill="#6b7a99" font-size="8" text-anchor="middle" font-family="Space Mono">BLOCK A</text><rect x="145" y="30" width="90" height="55" rx="2" fill="#1c2333" stroke="#2a3450"/><text x="190" y="61" fill="#6b7a99" font-size="8" text-anchor="middle" font-family="Space Mono">LABS</text><rect x="30" y="110" width="205" height="32" rx="2" fill="#1c2333" stroke="#2a3450"/><text x="132" y="130" fill="#6b7a99" font-size="8" text-anchor="middle" font-family="Space Mono">BLOCK B</text><circle cx="75" cy="58" r="7" fill="#22c55e"/><circle cx="75" cy="58" r="12" fill="#22c55e" opacity=".2"/></svg>
+                </div>
+                <div class="notif-area">
+                  <div class="notif-title">Recent Notifications</div>
+                  <div class="notif-card"><p>Arrived at school</p><span>08:22 AM · Gate 1 · RFID confirmed</span></div>
+                  <div class="notif-card"><p>Boarded Bus #2</p><span>07:41 AM · Stop 3 · Rohini Sec 9</span></div>
+                  <div class="notif-card"><p>Bus departed stop</p><span>07:43 AM · ETA school: 18 min</span></div>
+                </div>
+                <div class="phone-btns"><div class="pb primary"><i class="ti ti-map-pin"></i> Track</div><div class="pb danger"><i class="ti ti-sos"></i> SOS</div></div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="panel">
+              <div class="panel-hd"><div class="panel-title"><i class="ti ti-bell"></i>Notification Timeline</div></div>
+              <div class="panel-bd">
+                <div class="alert-list">
+                  <div class="alert-row"><div class="a-icon g"><i class="ti ti-map-pin"></i></div><div class="a-txt"><p>Arrived at School</p><span>08:22 AM · Gate 1 RFID scan</span></div></div>
+                  <div class="alert-row"><div class="a-icon b"><i class="ti ti-bus"></i></div><div class="a-txt"><p>Boarded Bus #2 at Stop 3</p><span>07:41 AM · Card #0041 scanned</span></div></div>
+                  <div class="alert-row"><div class="a-icon a"><i class="ti ti-clock"></i></div><div class="a-txt"><p>Bus ETA Update</p><span>07:39 AM · Arriving stop in 4 min</span></div></div>
+                  <div class="alert-row"><div class="a-icon g"><i class="ti ti-home"></i></div><div class="a-txt"><p>Left Home</p><span>07:28 AM · Morning check-in</span></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div class="panel">
+              <div class="panel-hd"><div class="panel-title"><i class="ti ti-shield-check"></i>Data Security</div></div>
+              <div class="panel-bd">
+                <div style="display:flex;flex-direction:column">
+                  <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)"><span style="font-size:12.5px;color:var(--text1)">Auth Provider</span><span style="font-family:var(--mono);font-size:11px;color:var(--green)">Firebase Auth</span></div>
+                  <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)"><span style="font-size:12.5px;color:var(--text1)">Encryption</span><span style="font-family:var(--mono);font-size:11px;color:var(--green)">AES-128</span></div>
+                  <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)"><span style="font-size:12.5px;color:var(--text1)">Channel</span><span style="font-family:var(--mono);font-size:11px;color:var(--green)">TLS 1.3</span></div>
+                  <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)"><span style="font-size:12.5px;color:var(--text1)">Access Level</span><span style="font-family:var(--mono);font-size:11px;color:var(--amber)">Parent (Read-Only)</span></div>
+                  <div style="display:flex;justify-content:space-between;padding:9px 0"><span style="font-size:12.5px;color:var(--text1)">RFID Token</span><span style="font-family:var(--mono);font-size:11px;color:var(--green)">Rolling OTP</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-hd"><div class="panel-title"><i class="ti ti-route"></i>Today's Route</div></div>
+              <div class="panel-bd">
+                <div style="font-size:12.5px;display:flex;flex-direction:column;gap:6px">
+                  <div style="display:flex;align-items:center;gap:9px"><div style="width:8px;height:8px;background:var(--green);border-radius:50%"></div><span>Home — Rohini Sec 9</span><span style="margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text2)">07:28</span></div>
+                  <div style="width:1px;height:12px;background:var(--border);margin-left:3.5px"></div>
+                  <div style="display:flex;align-items:center;gap:9px"><div style="width:8px;height:8px;background:var(--accent);border-radius:50%"></div><span>Bus Stop 3 — Boarded</span><span style="margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text2)">07:41</span></div>
+                  <div style="width:1px;height:12px;background:var(--border);margin-left:3.5px"></div>
+                  <div style="display:flex;align-items:center;gap:9px"><div style="width:8px;height:8px;background:var(--green);border-radius:50%"></div><span>DPS Gate 1 — Arrived</span><span style="margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text2)">08:22</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BUS -->
+      <div class="screen" id="screen-bus">
+        <div class="bus-grid">
+          <div class="bus-card"><div class="bus-hd"><div class="bus-ic"><i class="ti ti-bus"></i></div><div><div class="bus-id">Bus #1 — DL-4C-7821</div><div class="bus-rt">Dwarka → DPS Faridabad</div></div><span class="pill tr" style="margin-left:auto">En Route</span></div><div class="bus-stats"><div class="bs-item"><div class="bs-val" style="color:var(--green)">34</div><div class="bs-lbl">Boarded</div></div><div class="bs-item"><div class="bs-val" style="color:var(--red)">2</div><div class="bs-lbl">Missed</div></div><div class="bs-item"><div class="bs-val" style="color:var(--amber)" id="b1-eta">8 min</div><div class="bs-lbl">ETA</div></div></div><div class="prog-wrap"><div class="prog-labels"><span>Dwarka Sec 10</span><span>DPS Gate</span></div><div class="prog-bar"><div class="prog-fill" id="b1-prog" style="width:72%;background:var(--accent)"></div></div></div></div>
+          <div class="bus-card"><div class="bus-hd"><div class="bus-ic"><i class="ti ti-bus"></i></div><div><div class="bus-id">Bus #2 — HR-26-B-4402</div><div class="bus-rt">Rohini → DPS Faridabad</div></div><span class="pill tr" style="margin-left:auto">En Route</span></div><div class="bus-stats"><div class="bs-item"><div class="bs-val" style="color:var(--green)">28</div><div class="bs-lbl">Boarded</div></div><div class="bs-item"><div class="bs-val" style="color:var(--red)">1</div><div class="bs-lbl">Missed</div></div><div class="bs-item"><div class="bs-val" style="color:var(--amber)" id="b2-eta">14 min</div><div class="bs-lbl">ETA</div></div></div><div class="prog-wrap"><div class="prog-labels"><span>Rohini Sec 9</span><span>DPS Gate</span></div><div class="prog-bar"><div class="prog-fill" id="b2-prog" style="width:55%;background:var(--accent)"></div></div></div></div>
+          <div class="bus-card"><div class="bus-hd"><div class="bus-ic"><i class="ti ti-bus"></i></div><div><div class="bus-id">Bus #3 — HR-29-A-9905</div><div class="bus-rt">Palam → DPS Faridabad</div></div><span class="pill on" style="margin-left:auto">Arrived</span></div><div class="bus-stats"><div class="bs-item"><div class="bs-val" style="color:var(--green)">41</div><div class="bs-lbl">Boarded</div></div><div class="bs-item"><div class="bs-val" style="color:var(--red)">1</div><div class="bs-lbl">Missed</div></div><div class="bs-item"><div class="bs-val" style="color:var(--green)">Done</div><div class="bs-lbl">Status</div></div></div><div class="prog-wrap"><div class="prog-labels"><span>Palam Village</span><span>DPS Gate</span></div><div class="prog-bar"><div class="prog-fill" style="width:100%;background:var(--green2)"></div></div></div></div>
+          <div class="bus-card"><div class="bus-hd"><div class="bus-ic" style="background:rgba(107,122,153,.08);border-color:rgba(107,122,153,.2)"><i class="ti ti-bus" style="color:var(--text2)"></i></div><div><div class="bus-id">Bus #4 — DL-8F-2231</div><div class="bus-rt">Vasant Kunj → DPS Faridabad</div></div><span class="pill dp" style="margin-left:auto">Scheduled</span></div><div class="bus-stats"><div class="bs-item"><div class="bs-val" style="color:var(--text2)">—</div><div class="bs-lbl">Boarded</div></div><div class="bs-item"><div class="bs-val" style="color:var(--text2)">—</div><div class="bs-lbl">Missed</div></div><div class="bs-item"><div class="bs-val" style="color:var(--text2)">3:30 PM</div><div class="bs-lbl">Departure</div></div></div><div class="prog-wrap"><div class="prog-labels"><span>Vasant Kunj</span><span>DPS Gate</span></div><div class="prog-bar"><div class="prog-fill" style="width:0%;background:var(--text2)"></div></div></div></div>
+        </div>
+        <div class="panel"><div class="panel-hd"><div class="panel-title"><i class="ti ti-list-check"></i>Boarding Log — Bus #1</div></div><div class="panel-bd" id="boarding-list"></div></div>
+      </div>
+
+      <!-- ANALYTICS -->
+      <div class="screen" id="screen-analytics">
+        <div class="stats-row">
+          <div class="stat g"><div class="stat-lbl">Avg Attendance</div><div class="stat-val">94.2%</div><div class="stat-sub">this week</div></div>
+          <div class="stat b"><div class="stat-lbl">RFID Scans</div><div class="stat-val">8,421</div><div class="stat-sub">last 7 days</div></div>
+          <div class="stat a"><div class="stat-lbl">Total Alerts</div><div class="stat-val" id="an-alerts">—</div><div class="stat-sub">from Firebase</div></div>
+          <div class="stat r"><div class="stat-lbl">Bus Miss Rate</div><div class="stat-val">1.2%</div><div class="stat-sub">this month</div></div>
+        </div>
+        <div class="two-col">
+          <div class="panel"><div class="panel-hd"><div class="panel-title"><i class="ti ti-chart-bar"></i>Weekly Attendance</div></div><div class="panel-bd"><canvas id="chart-attendance" height="200"></canvas></div></div>
+          <div class="panel"><div class="panel-hd"><div class="panel-title"><i class="ti ti-chart-pie"></i>Alert Breakdown</div></div><div class="panel-bd"><canvas id="chart-alerts" height="200"></canvas></div></div>
+        </div>
+        <div class="panel"><div class="panel-hd"><div class="panel-title"><i class="ti ti-chart-line"></i>Live RFID Events (auto-updates)</div></div><div class="panel-bd"><canvas id="chart-rfid" height="120"></canvas></div></div>
+      </div>
+
+      <!-- THREAT SIM -->
+      <div class="screen" id="screen-threat">
+        <div class="panel" style="margin-bottom:18px"><div class="panel-hd"><div class="panel-title"><i class="ti ti-bug"></i>Cybersecurity Threat Simulator</div><span style="font-size:11.5px;color:var(--text2)">Click any card to simulate</span></div><div class="panel-bd"><p style="font-size:13px;color:var(--text1);line-height:1.7">Each simulation shows a real attack scenario and how SafeTag's security architecture responds. Attack logs write to Firebase Audit Log in real time.</p></div></div>
+        <div class="threat-grid">
+          <div class="threat-card"><div class="threat-hd"><span style="font-size:20px">📡</span><div class="threat-name">RFID Cloning Attack</div><span class="threat-status blocked" style="margin-left:auto">BLOCKED</span></div><p class="threat-desc">Attacker clones a student card using a rogue RFID reader and attempts gate bypass.</p><div style="display:flex;gap:8px;margin-top:8px"><div style="flex:1"><div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:3px">Attack</div><div class="threat-bar"><div class="threat-bar-fill" id="tf-rfid-a" style="width:0%;background:var(--red);transition:width 1s ease"></div></div></div><div style="flex:1"><div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:3px">Detection</div><div class="threat-bar"><div class="threat-bar-fill" id="tf-rfid-d" style="width:0%;background:var(--green);transition:width 1.4s ease"></div></div></div></div><button class="t-btn" style="margin-top:12px;width:100%;justify-content:center" onclick="simThreat('rfid')"><i class="ti ti-player-play"></i>Run Simulation</button><div class="sim-log" id="log-rfid"></div></div>
+          <div class="threat-card"><div class="threat-hd"><span style="font-size:20px">🛰️</span><div class="threat-name">GPS Spoofing</div><span class="threat-status mitigated" style="margin-left:auto">MITIGATED</span></div><p class="threat-desc">Attacker broadcasts false GPS coordinates from a hijacked bus tracker module.</p><div style="display:flex;gap:8px;margin-top:8px"><div style="flex:1"><div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:3px">Attack</div><div class="threat-bar"><div class="threat-bar-fill" id="tf-gps-a" style="width:0%;background:var(--red);transition:width 1s ease"></div></div></div><div style="flex:1"><div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:3px">Detection</div><div class="threat-bar"><div class="threat-bar-fill" id="tf-gps-d" style="width:0%;background:var(--green);transition:width 1.4s ease"></div></div></div></div><button class="t-btn" style="margin-top:12px;width:100%;justify-content:center" onclick="simThreat('gps')"><i class="ti ti-player-play"></i>Run Simulation</button><div class="sim-log" id="log-gps"></div></div>
+          <div class="threat-card"><div class="threat-hd"><span style="font-size:20px">🔓</span><div class="threat-name">Man-in-the-Middle</div><span class="threat-status blocked" style="margin-left:auto">BLOCKED</span></div><p class="threat-desc">Attacker intercepts GPS packets between the card and school server on the Wi-Fi.</p><div style="display:flex;gap:8px;margin-top:8px"><div style="flex:1"><div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:3px">Attack</div><div class="threat-bar"><div class="threat-bar-fill" id="tf-mitm-a" style="width:0%;background:var(--red);transition:width 1s ease"></div></div></div><div style="flex:1"><div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:3px">Detection</div><div class="threat-bar"><div class="threat-bar-fill" id="tf-mitm-d" style="width:0%;background:var(--green);transition:width 1.4s ease"></div></div></div></div><button class="t-btn" style="margin-top:12px;width:100%;justify-content:center" onclick="simThreat('mitm')"><i class="ti ti-player-play"></i>Run Simulation</button><div class="sim-log" id="log-mitm"></div></div>
+          <div class="threat-card"><div class="threat-hd"><span style="font-size:20px">📵</span><div class="threat-name">SOS Suppression</div><span class="threat-status blocked" style="margin-left:auto">BLOCKED</span></div><p class="threat-desc">Attacker jams SOS alerts during an abduction to prevent parent/school notification.</p><div style="display:flex;gap:8px;margin-top:8px"><div style="flex:1"><div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:3px">Attack</div><div class="threat-bar"><div class="threat-bar-fill" id="tf-sos-a" style="width:0%;background:var(--red);transition:width 1s ease"></div></div></div><div style="flex:1"><div style="font-size:10px;color:var(--text2);font-family:var(--mono);margin-bottom:3px">Detection</div><div class="threat-bar"><div class="threat-bar-fill" id="tf-sos-d" style="width:0%;background:var(--green);transition:width 1.4s ease"></div></div></div></div><button class="t-btn" style="margin-top:12px;width:100%;justify-content:center" onclick="simThreat('sos')"><i class="ti ti-player-play"></i>Run Simulation</button><div class="sim-log" id="log-sos"></div></div>
+        </div>
+      </div>
+
+      <!-- AUDIT LOG -->
+      <div class="screen" id="screen-audit">
+        <div class="panel">
+          <div class="panel-hd">
+            <div class="panel-title"><i class="ti ti-clipboard-list"></i>Security Audit Log <span style="font-size:10px;color:var(--green);font-family:var(--mono);margin-left:6px">● Firebase</span></div>
+            <button class="t-btn" style="font-size:11px" onclick="clearAuditLog()"><i class="ti ti-trash"></i>Clear Log</button>
+          </div>
+          <div class="panel-bd" id="audit-log-body"><div style="color:var(--text2);text-align:center;padding:20px;font-size:12px"><i class="ti ti-loader"></i> Loading from Firebase…</div></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-hd">
+      <div style="display:flex;align-items:center;gap:12px"><div class="modal-av" id="modal-av">AS</div><div><div style="font-size:16px;font-weight:600" id="modal-name">—</div><div style="font-size:12px;color:var(--text2);font-family:var(--mono)" id="modal-meta">—</div></div></div>
+      <div class="modal-close" onclick="closeModal()"><i class="ti ti-x"></i></div>
+    </div>
+    <div class="modal-kv" id="modal-kv"></div>
+    <div style="font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.7px;font-family:var(--mono);margin-bottom:10px">Location History</div>
+    <div id="modal-events"></div>
+    <button class="contact-btn" onclick="closeModal()"><i class="ti ti-phone" style="margin-right:6px"></i>Contact Parent</button>
+  </div>
+</div>
+
+<!-- Firebase SDKs -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getDatabase, ref, set, get, onValue, update, remove, push, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyB86sWaJJvhO9KlTrDd6NSOOs5lHc0D9lQ",
+  authDomain: "safetag-gpcssi.firebaseapp.com",
+  projectId: "safetag-gpcssi",
+  storageBucket: "safetag-gpcssi.firebasestorage.app",
+  messagingSenderId: "607630401680",
+  appId: "1:607630401680:web:dde59da2ce489b852cb815",
+  databaseURL: "https://safetag-gpcssi-default-rtdb.firebaseio.com"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+// ── SEED DATA ────────────────────────────────────────────────────────────────
+const SEED_STUDENTS = [
+  {name:'Aisha Sharma',cls:'10-A',card:'0041',status:'on-campus',loc:'Block A',time:'08:22 AM',lat:28.3906,lng:77.3261,parent:'Mrs. Sunita Sharma · +91-98100-11111'},
+  {name:'Aryan Sharma',cls:'9-B',card:'0082',status:'ab',loc:'West Perimeter',time:'08:51 AM',lat:28.3894,lng:77.3244,parent:'Mr. Rajesh Sharma · +91-98100-22222'},
+  {name:'Priya Mehta',cls:'10-A',card:'0057',status:'on-campus',loc:'Sports Complex',time:'09:03 AM',lat:28.3912,lng:77.3272,parent:'Mrs. Anita Mehta · +91-98100-33333'},
+  {name:'Ritu Agarwal',cls:'8-C',card:'0093',status:'ab',loc:'Stop 3',time:'07:45 AM',lat:28.3901,lng:77.3255,parent:'Mr. Suresh Agarwal · +91-98100-44444'},
+  {name:'Rohan Verma',cls:'9-A',card:'0021',status:'on-campus',loc:'Gate 2',time:'08:12 AM',lat:28.3908,lng:77.3268,parent:'Mrs. Rekha Verma · +91-98100-55555'},
+  {name:'Kavya Singh',cls:'11-B',card:'0064',status:'in-transit',loc:'Bus #2',time:'07:41 AM',lat:28.3915,lng:77.3248,parent:'Mr. Harpreet Singh · +91-98100-66666'},
+  {name:'Dev Patel',cls:'12-A',card:'0009',status:'on-campus',loc:'Library',time:'08:05 AM',lat:28.3903,lng:77.3278,parent:'Mrs. Gita Patel · +91-98100-77777'},
+  {name:'Simran Kaur',cls:'8-A',card:'0077',status:'in-transit',loc:'Bus #1',time:'07:52 AM',lat:28.3918,lng:77.3260,parent:'Mr. Gurpreet Kaur · +91-98100-88888'},
+  {name:'Amit Chauhan',cls:'10-C',card:'0033',status:'on-campus',loc:'Block C',time:'08:18 AM',lat:28.3897,lng:77.3265,parent:'Mrs. Seema Chauhan · +91-98100-99999'},
+  {name:'Neha Gupta',cls:'9-C',card:'0048',status:'departed',loc:'Gate 1',time:'03:10 PM',lat:28.3905,lng:77.3252,parent:'Mr. Vinod Gupta · +91-98100-10101'},
+];
+const SEED_ALERTS = [
+  {type:'r',icon:'alert-triangle',title:'Geofence Breach · Aryan Sharma',sub:'Class 9-B · Card #0082 · 08:51 AM · West perimeter',active:true},
+  {type:'a',icon:'sos',title:'SOS Activated · Priya Mehta',sub:'Class 10-A · Sports Complex · 09:03 AM',active:true},
+  {type:'r',icon:'bus-off',title:'Bus Miss · Ritu Agarwal',sub:'Class 8-C · Did not board Bus #3 · 07:45 AM',active:true},
+  {type:'g',icon:'check',title:'Resolved · Rohan Verma',sub:'Entered via Gate 2 · 08:12 AM',active:false},
+  {type:'b',icon:'info-circle',title:'Bus #1 Arrived at Stop 4',sub:'12 students boarded · ETA school: 8 min',active:false},
+];
+
+// ── SEED DATABASE ────────────────────────────────────────────────────────────
+async function seedIfEmpty() {
+  const snap = await get(ref(db, 'students'));
+  if (snap.exists()) return;
+  showToast('Seeding database…', 'b');
+  for (let i = 0; i < SEED_STUDENTS.length; i++) {
+    await set(ref(db, `students/s${i}`), SEED_STUDENTS[i]);
+  }
+  for (let i = 0; i < SEED_ALERTS.length; i++) {
+    await set(ref(db, `alerts/a${i}`), SEED_ALERTS[i]);
+  }
+  await set(ref(db, 'stats'), {campus:847, transit:94, rfid:1241});
+  await writeAudit('SYSTEM', 'Database seeded with initial data', 'auth');
+  showToast('Firebase database seeded', 'success');
+}
+
+// ── AUTH STATE ────────────────────────────────────────────────────────────────
+onAuthStateChanged(auth, user => {
+  if (user) {
+    // Logged in
+    document.getElementById('user-name').textContent = user.email.split('@')[0];
+    document.getElementById('user-av').textContent = user.email[0].toUpperCase();
+    document.getElementById('logout-btn').style.display = 'flex';
+    document.querySelectorAll('.nav-item.locked').forEach(n => n.classList.remove('locked'));
+    setBadge('connected');
+    seedIfEmpty();
+    listenAlerts();
+    listenStats();
+    listenAudit();
+  } else {
+    // Logged out
+    document.getElementById('user-name').textContent = 'Not logged in';
+    document.getElementById('user-av').textContent = '?';
+    document.getElementById('logout-btn').style.display = 'none';
+    document.querySelectorAll('.nav-item:not(#nav-landing):not(#nav-login)').forEach(n => n.classList.add('locked'));
+    setBadge('disconnected');
+  }
+});
+
+// ── LOGIN ────────────────────────────────────────────────────────────────────
+window.doLogin = async () => {
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  const btn = document.getElementById('login-btn');
+  const err = document.getElementById('login-err');
+  err.textContent = '';
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader" style="animation:spin 1s linear infinite"></i> Authenticating…';
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+    await writeAudit('LOGIN', `${email} authenticated successfully`, 'auth');
+    showToast('Authenticated via Firebase', 'success');
+    goTo('dashboard', document.getElementById('nav-dashboard'));
+  } catch(e) {
+    // Try creating account first time
+    try {
+      await createUserWithEmailAndPassword(auth, email, pass);
+      showToast('Account created & logged in', 'success');
+      goTo('dashboard', document.getElementById('nav-dashboard'));
+    } catch(e2) {
+      err.textContent = 'Invalid credentials. Use: admin@safetag.edu.in / safetag2026';
+    }
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<i class="ti ti-login"></i> Authenticate via Firebase';
+};
+
+window.doLogout = async () => {
+  await writeAudit('LOGOUT', 'Admin session ended', 'auth');
+  await signOut(auth);
+  goTo('landing', document.getElementById('nav-landing'));
+  showToast('Logged out', 'success');
+};
+
+// ── REALTIME LISTENERS ────────────────────────────────────────────────────────
+let allStudents = [...SEED_STUDENTS];
+
+function listenAlerts() {
+  onValue(ref(db, 'alerts'), snap => {
+    const data = snap.val() || {};
+    const alerts = Object.entries(data);
+    const active = alerts.filter(([,v]) => v.active).length;
+    document.getElementById('s-alerts').textContent = active;
+    document.getElementById('alert-count').textContent = active;
+    document.getElementById('nav-badge').textContent = active;
+    document.getElementById('alert-count-lbl').textContent = active + ' active';
+    document.getElementById('s-alerts-sub').textContent = active + ' require action';
+    if (document.getElementById('an-alerts')) document.getElementById('an-alerts').textContent = alerts.length;
+    renderAlerts(data);
+  });
+}
+
+function listenStats() {
+  onValue(ref(db, 'stats'), snap => {
+    const d = snap.val() || {};
+    if (d.campus !== undefined) document.getElementById('s-campus').textContent = d.campus;
+    if (d.transit !== undefined) document.getElementById('s-transit').textContent = d.transit;
+    if (d.rfid !== undefined) document.getElementById('s-rfid').textContent = d.rfid.toLocaleString();
+    const banner = document.getElementById('db-banner');
+    banner.className = 'fb-banner connected';
+    document.getElementById('db-banner-txt').textContent = 'Firebase Realtime Database connected — data syncing live';
+  });
+  onValue(ref(db, 'students'), snap => {
+    const data = snap.val() || {};
+    allStudents = Object.values(data);
+    renderStudents(allStudents);
+    updateMapMarkers();
+  });
+}
+
+function listenAudit() {
+  onValue(ref(db, 'audit'), snap => {
+    const data = snap.val() || {};
+    const entries = Object.values(data).sort((a,b) => (b.ts||0)-(a.ts||0)).slice(0,30);
+    renderAudit(entries);
+  });
+}
+
+// ── RENDER ALERTS ─────────────────────────────────────────────────────────────
+function renderAlerts(data) {
+  const list = document.getElementById('alert-list');
+  if (!data || !Object.keys(data).length) {
+    list.innerHTML = '<div style="color:var(--text2);text-align:center;padding:20px;font-size:12px">No alerts</div>';
+    return;
+  }
+  list.innerHTML = '<div class="alert-list">' + Object.entries(data).map(([key, a]) => `
+    <div class="alert-row">
+      <div class="a-icon ${a.type}"><i class="ti ti-${a.icon}"></i></div>
+      <div class="a-txt"><p>${a.title}</p><span>${a.sub}</span></div>
+      ${a.active ? `<button class="a-resolve" onclick="resolveAlert('${key}')">Resolve</button>` : ''}
+    </div>`).join('') + '</div>';
+}
+
+// ── RESOLVE ALERT ─────────────────────────────────────────────────────────────
+window.resolveAlert = async (key) => {
+  await update(ref(db, `alerts/${key}`), {active: false, type:'g', icon:'check'});
+  await update(ref(db, 'stats'), {rfid: (parseInt(document.getElementById('s-rfid').textContent.replace(/,/g,''))||1241) + 1});
+  await writeAudit('RESOLVE', `Alert ${key} resolved by admin`, 'alert');
+  showToast('Alert resolved — synced to Firebase', 'success');
+};
+
+// ── STUDENT TABLE ─────────────────────────────────────────────────────────────
+window.filterStudents = (q) => renderStudents(q ? allStudents.filter(s =>
+  s.name.toLowerCase().includes(q.toLowerCase()) || s.cls.includes(q) || s.card.includes(q)
+) : allStudents);
+
+function renderStudents(data) {
+  const pillMap = {'on-campus':'on','in-transit':'tr','ab':'ab','departed':'dp'};
+  const lblMap = {'on-campus':'on campus','in-transit':'in transit','ab':'absent','departed':'departed'};
+  document.getElementById('student-tbody').innerHTML = data.map(s => {
+    const pc = pillMap[s.status] || 'dp';
+    return `<tr style="cursor:pointer" onclick='openModal(${JSON.stringify(s).replace(/'/g,"&#39;")})'>
+      <td style="font-weight:500">${s.name}</td>
+      <td style="color:var(--text2)">${s.cls}</td>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--text2)">#${s.card}</td>
+      <td><span class="pill ${pc}"><span class="pill-dot"></span>${lblMap[s.status]||s.status}</span></td>
+      <td style="font-family:var(--mono);font-size:11px;color:var(--text2)">${s.time}</td>
+      <td>${s.loc}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ── LIVE SIM STEP ─────────────────────────────────────────────────────────────
+window.liveSimStep = async () => {
+  const locs = ['Block A','Block B','Library','Sports Complex','Lab Block','Canteen'];
+  const snap = await get(ref(db, 'students'));
+  const data = snap.val() || {};
+  const keys = Object.keys(data);
+  if (!keys.length) return;
+  const key = keys[Math.floor(Math.random() * keys.length)];
+  const s = data[key];
+  const newLoc = locs[Math.floor(Math.random() * locs.length)];
+  const now = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
+  await update(ref(db, `students/${key}`), {loc: newLoc, time: now,
+    lat: s.lat + (Math.random()-.5)*.001, lng: s.lng + (Math.random()-.5)*.001});
+  await update(ref(db, 'stats'), {rfid: parseInt(document.getElementById('s-rfid').textContent.replace(/,/g,'')) + Math.floor(Math.random()*5+1)});
+  await writeAudit('RFID', `Card #${s.card} scanned — ${s.name} → ${newLoc}`, 'rfid');
+  showToast(`${s.name} → ${newLoc} (Firebase updated)`, 'success');
+};
+
+// ── AUDIT ─────────────────────────────────────────────────────────────────────
+async function writeAudit(label, msg, tag) {
+  try {
+    await push(ref(db, 'audit'), {label, msg, tag, ts: Date.now(),
+      time: new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})});
+  } catch(e) {}
+}
+
+function renderAudit(entries) {
+  const el = document.getElementById('audit-log-body');
+  if (!entries || !entries.length) { el.innerHTML = '<div style="color:var(--text2);text-align:center;padding:20px;font-size:12px">No audit entries yet</div>'; return; }
+  el.innerHTML = '<div style="display:flex;flex-direction:column">' + entries.map(e => `
+    <div class="audit-row">
+      <span class="audit-tag ${e.tag}">${e.label}</span>
+      <span style="color:var(--text1)">${e.msg}</span>
+      <span class="audit-time">${e.time||''}</span>
+    </div>`).join('') + '</div>';
+}
+
+window.clearAuditLog = async () => {
+  await remove(ref(db, 'audit'));
+  showToast('Audit log cleared from Firebase', 'success');
+};
+
+// ── THREAT SIM (writes to audit) ─────────────────────────────────────────────
+const simData = {
+  rfid:{steps:['[00ms] Rogue RFID reader detected near Gate 2','[120ms] Clone attempt on Card #0082 (Aryan Sharma)','[180ms] AES-128 token mismatch — rolling OTP differs','[210ms] Authentication REJECTED by server','[250ms] Alert: Cloning attempt flagged to admin','[300ms] Attack BLOCKED — student unaffected'],atk:85,det:98},
+  gps:{steps:['[00ms] Spoofed GPS signal broadcast near Bus #1','[80ms] Bus tracker receives false coordinates','[150ms] Server detects 12.4km jump in 3s','[220ms] Cell tower triangulation cross-check initiated','[260ms] GPS data flagged as spoofed — discarded','[340ms] Attack MITIGATED'],atk:72,det:91},
+  mitm:{steps:['[00ms] Attacker intercepts TLS handshake on school Wi-Fi','[90ms] Certificate mismatch detected — pinned cert differs','[110ms] TLS session terminated immediately','[150ms] Packet capture yields 0 plaintext data','[210ms] Attack BLOCKED — 0 data exposed'],atk:90,det:100},
+  sos:{steps:['[00ms] Student activates SOS on Card #0057','[40ms] Jammer detected — primary GSM channel disrupted','[60ms] Failover to secondary Bluetooth mesh relay','[90ms] SOS relayed via nearby Bus #2 gateway','[120ms] Alert delivered: Parent + School admin','[170ms] Suppression FAILED — alert delivered'],atk:78,det:100},
+};
+window.simThreat = async (type) => {
+  const d = simData[type];
+  const logEl = document.getElementById('log-'+type);
+  logEl.style.display = 'block'; logEl.textContent = '';
+  document.getElementById('tf-'+type+'-a').style.width = '0%';
+  document.getElementById('tf-'+type+'-d').style.width = '0%';
+  setTimeout(() => document.getElementById('tf-'+type+'-a').style.width = d.atk+'%', 100);
+  setTimeout(() => document.getElementById('tf-'+type+'-d').style.width = d.det+'%', 600);
+  d.steps.forEach((step, i) => {
+    setTimeout(() => {
+      const c = step.includes('BLOCKED')||step.includes('REJECTED')||step.includes('MITIGATED')||step.includes('FAILED') ? 'var(--green)' :
+                step.includes('Attack')||step.includes('Rogue')||step.includes('Spoof')||step.includes('Jammer') ? 'var(--red)' : 'var(--text1)';
+      logEl.innerHTML += `<span style="color:${c}">${step}</span>\n`;
+      logEl.scrollTop = logEl.scrollHeight;
+    }, i * 380);
+  });
+  setTimeout(() => writeAudit('THREAT-SIM', `${type.toUpperCase()} attack simulation run — BLOCKED`, 'alert'), 2500);
+};
+
+// Expose writeAudit for map
+window._writeAudit = writeAudit;
+
+// ── STATUS BADGE ──────────────────────────────────────────────────────────────
+function setBadge(state) {
+  const b = document.getElementById('fb-status-badge');
+  if (state === 'connected') { b.innerHTML = '<span class="live-dot"></span>&nbsp;Firebase Live'; b.style.background = 'rgba(34,197,94,.12)'; b.style.color = 'var(--green)'; b.style.borderColor = 'rgba(34,197,94,.25)'; }
+  else { b.innerHTML = '<i class="ti ti-wifi-off"></i>&nbsp;Offline'; b.style.background = 'rgba(107,122,153,.12)'; b.style.color = 'var(--text2)'; b.style.borderColor = 'rgba(107,122,153,.25)'; }
+}
+
+// Make functions available globally
+window._listenAudit = listenAudit;
+</script>
+
+<!-- Non-module scripts -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+<script>
+// ── NAVIGATION ────────────────────────────────────────────────────────────────
+const TITLES = {landing:'SafeTag — Home',login:'Admin Login — Firebase Auth',dashboard:'School Authority Dashboard',parent:'Parent App View',bus:'Bus Transport Module',analytics:'Analytics & Reports',threat:'Threat Simulator',audit:'Security Audit Log'};
+let mapReady = false, chartsReady = false;
+window.goTo = (id, el) => {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+  if (el) el.classList.add('active');
+  document.getElementById('topbar-title').textContent = TITLES[id] || id;
+  if (id === 'dashboard' && !mapReady) { setTimeout(initMap, 150); mapReady = true; }
+  if (id === 'analytics' && !chartsReady) { setTimeout(initCharts, 150); chartsReady = true; }
+  if (id === 'bus') renderBoarding();
+};
+
+// ── ROLE SELECT ───────────────────────────────────────────────────────────────
+window.selRole = (el) => { document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('sel')); el.classList.add('sel'); };
+
+// ── MAP ───────────────────────────────────────────────────────────────────────
+let map, markers = [];
+window.updateMapMarkers = () => {};
+function initMap() {
+  map = L.map('leaflet-map', {zoomControl:true, attributionControl:false}).setView([28.3905, 77.3261], 17);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {maxZoom:20}).addTo(map);
+  const bounds = [[28.3893,77.3245],[28.3893,77.3280],[28.3920,77.3280],[28.3920,77.3245]];
+  L.polygon(bounds, {color:'#2d7ef7',weight:2,fillColor:'#2d7ef7',fillOpacity:0.05,dashArray:'6,4'}).addTo(map)
+   .bindPopup('<b style="font-family:Space Mono">CAMPUS GEOFENCE</b><br><small>Breach triggers instant alert</small>');
+  window.updateMapMarkers = (students) => {
+    markers.forEach(m => m.remove()); markers = [];
+    (students || []).forEach(s => {
+      if (!s.lat || !s.lng) return;
+      const col = s.status==='on-campus'?'#22c55e':s.status==='in-transit'?'#f59e0b':s.status==='ab'?'#ef4444':'#6b7a99';
+      const m = L.marker([s.lat, s.lng], {icon: L.divIcon({className:'', html:`<div style="background:${col};width:12px;height:12px;border-radius:50%;border:2px solid rgba(0,0,0,.4);box-shadow:0 0 8px ${col}80"></div>`, iconSize:[12,12], iconAnchor:[6,6]})}).addTo(map);
+      m.bindPopup(`<b>${s.name}</b><br><small>Class ${s.cls} · ${s.loc}</small>`);
+      m.on('click', () => openModal(s));
+      markers.push(m);
+    });
+    const busM = L.marker([28.3888,77.3238], {icon: L.divIcon({className:'', html:`<div style="background:#2d7ef7;color:#fff;font-size:9px;font-family:Space Mono;padding:2px 6px;border-radius:4px;white-space:nowrap">BUS #1</div>`, iconSize:[46,20], iconAnchor:[23,10]})}).addTo(map);
+    busM.bindPopup('<b>Bus #1</b><br>34 students aboard<br>ETA: 8 min');
+    markers.push(busM);
+  };
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+window.openModal = (s) => {
+  if (typeof s === 'string') { try { s = JSON.parse(s); } catch(e) { return; } }
+  document.getElementById('modal-av').textContent = s.name.split(' ').map(x=>x[0]).join('');
+  document.getElementById('modal-name').textContent = s.name;
+  document.getElementById('modal-meta').textContent = `Class ${s.cls} · Card #${s.card}`;
+  const stCol = s.status==='on-campus'?'var(--green)':s.status==='in-transit'?'var(--amber)':'var(--red)';
+  const stLbl = s.status==='on-campus'?'On Campus':s.status==='in-transit'?'In Transit':'Absent';
+  document.getElementById('modal-kv').innerHTML = `
+    <div class="kv-item"><div class="kv-lbl">Status</div><div class="kv-val" style="color:${stCol}">${stLbl}</div></div>
+    <div class="kv-item"><div class="kv-lbl">Location</div><div class="kv-val">${s.loc}</div></div>
+    <div class="kv-item"><div class="kv-lbl">Last Seen</div><div class="kv-val">${s.time}</div></div>
+    <div class="kv-item"><div class="kv-lbl">Parent</div><div class="kv-val" style="font-size:11.5px">${s.parent||'—'}</div></div>`;
+  document.getElementById('modal-events').innerHTML = [
+    {t:'08:22 AM',e:'Entered via Gate 1 — RFID scanned',c:'var(--green)'},
+    {t:'08:35 AM',e:'Moved to '+s.loc+' (GPS)',c:'var(--accent)'},
+    {t:'09:00 AM',e:'Location update — '+s.loc,c:'var(--accent)'},
+    {t:'09:14 AM',e:'Current location — '+s.loc,c:'var(--green)'},
+  ].map(ev=>`<div class="ev-row"><div class="ev-dot" style="background:${ev.c}"></div><span>${ev.e}</span><span class="ev-time">${ev.t}</span></div>`).join('');
+  document.getElementById('modal-overlay').classList.add('open');
+  if (window._writeAudit) window._writeAudit('ACCESS', `Student record viewed: ${s.name}`, 'access');
+};
+window.closeModal = () => document.getElementById('modal-overlay').classList.remove('open');
+
+// ── BOARDING ──────────────────────────────────────────────────────────────────
+const boarding = [
+  {name:'Aisha Sharma',stop:'Stop 3',time:'07:41 AM',status:'boarded'},
+  {name:'Simran Kaur',stop:'Stop 5',time:'07:52 AM',status:'boarded'},
+  {name:'Dev Patel',stop:'Stop 2',time:'07:35 AM',status:'boarded'},
+  {name:'Rohan Verma',stop:'Stop 4',time:'07:48 AM',status:'boarded'},
+  {name:'Kavya Singh',stop:'Stop 6',time:'07:55 AM',status:'boarded'},
+  {name:'Ritu Agarwal',stop:'Stop 3',time:'07:45 AM',status:'missed'},
+  {name:'Amit Chauhan',stop:'Stop 1',time:'07:30 AM',status:'boarded'},
+];
+function renderBoarding() {
+  document.getElementById('boarding-list').innerHTML = boarding.map(b => {
+    const ok = b.status === 'boarded';
+    const ini = b.name.split(' ').map(x=>x[0]).join('');
+    return `<div class="boarding-row">
+      <div class="b-av" style="background:${ok?'rgba(34,197,94,.1)':'rgba(239,68,68,.1)'};color:${ok?'var(--green)':'var(--red)'}">${ini}</div>
+      <span style="flex:1;font-weight:500">${b.name}</span>
+      <span style="color:var(--text2);font-size:12px">${b.stop}</span>
+      <span class="pill ${ok?'on':'ab'}" style="font-size:10.5px">${ok?'Boarded':'Missed'}</span>
+      <span style="font-family:var(--mono);font-size:11px;color:var(--text2)">${b.time}</span>
+    </div>`;
+  }).join('');
+}
+
+// ── CHARTS ────────────────────────────────────────────────────────────────────
+function initCharts() {
+  const gc = 'rgba(42,52,80,.5)', tc = '#6b7a99';
+  Chart.defaults.color = tc; Chart.defaults.font.family = 'DM Sans';
+  new Chart(document.getElementById('chart-attendance'), {
+    type:'bar', data:{labels:['Mon','Tue','Wed','Thu','Fri','Sat','Today'], datasets:[{label:'Present',data:[958,971,943,966,982,812,847],backgroundColor:'rgba(45,126,247,.5)',borderColor:'#2d7ef7',borderWidth:1.5,borderRadius:4}]},
+    options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{color:gc}},y:{grid:{color:gc},min:750,max:1024}}}
+  });
+  new Chart(document.getElementById('chart-alerts'), {
+    type:'doughnut', data:{labels:['Geofence','Bus Miss','SOS','RFID Anomaly'], datasets:[{data:[7,5,3,2],backgroundColor:['#ef4444','#f59e0b','#a855f7','#2d7ef7'],borderWidth:0}]},
+    options:{responsive:true,cutout:'68%',plugins:{legend:{position:'bottom',labels:{padding:16,boxWidth:12}}}}
+  });
+  const rfidData = Array.from({length:12}, () => Math.floor(Math.random()*18+5));
+  const rfidChart = new Chart(document.getElementById('chart-rfid'), {
+    type:'line', data:{labels:rfidData.map((_,i)=>`-${(11-i)*5}s`), datasets:[{label:'Scans',data:rfidData,borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,.08)',borderWidth:1.5,pointRadius:2,fill:true,tension:.4}]},
+    options:{responsive:true,animation:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:gc}},y:{grid:{color:gc},min:0,max:30}}}
+  });
+  setInterval(() => {
+    rfidChart.data.labels.shift(); rfidChart.data.labels.push('now');
+    rfidChart.data.datasets[0].data.shift(); rfidChart.data.datasets[0].data.push(Math.floor(Math.random()*20+4));
+    rfidChart.update('none');
+  }, 2500);
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────────────
+window.showToast = (msg, type='success') => {
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  const icon = type==='success'?'ti-check':type==='error'?'ti-x':'ti-info-circle';
+  t.innerHTML = `<i class="ti ${icon}" style="color:${type==='success'?'var(--green)':type==='error'?'var(--red)':'var(--accent)'}"></i><span>${msg}</span>`;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+};
+
+// ── CLOCK ─────────────────────────────────────────────────────────────────────
+function tick() {
+  const t = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
+  document.getElementById('clock').textContent = t;
+  const el = document.getElementById('phone-time');
+  if (el) el.textContent = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false});
+}
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>   
